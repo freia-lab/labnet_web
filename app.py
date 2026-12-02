@@ -6,6 +6,8 @@ Run:  python app.py
 """
 import os
 import sqlite3
+import logging
+import collections
 from pathlib import Path
 from flask import Flask, render_template, request, redirect, url_for, flash, g
 from flask_login import LoginManager, UserMixin, login_user, logout_user, current_user
@@ -17,6 +19,13 @@ LABNET_PATH = os.environ.get('LABNET_PATH', str(BASE_DIR / 'labnet.db'))
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('LABNET_SECRET', 'freia-labnet-dev-secret')
+
+# ── Debug login log ───────────────────────────────────────────────────────────
+_login_log = collections.deque(maxlen=50)   # last 50 login attempts, in memory
+
+logging.basicConfig(level=logging.INFO,
+    format='%(asctime)s [labnet] %(levelname)s %(message)s')
+_log = logging.getLogger('labnet')
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
 # Set LABNET_USER and LABNET_PASS_HASH to enable authentication.
@@ -45,6 +54,9 @@ def _require_login_for_writes():
     if request.endpoint in ('login', 'logout', 'static'):
         return
     if request.method == 'POST' and not current_user.is_authenticated:
+        _log.warning('BLOCKED unauthenticated POST to %s from %s (UA: %s)',
+            request.path, request.remote_addr,
+            request.headers.get('User-Agent', '?'))
         flash('Please log in to make changes.', 'warning')
         return redirect(url_for('login'))
 
@@ -94,14 +106,34 @@ def login():
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '')
-        if username == _AUTH_USER and _AUTH_HASH and check_password_hash(_AUTH_HASH, password):
+        ua      = request.headers.get('User-Agent', '?')
+        ip      = request.remote_addr
+        cookie  = request.cookies.get('session', '(none)')[:16]
+        _log.info('LOGIN attempt: user=%r ip=%s ua=%s cookie_prefix=%s',
+                  username, ip, ua, cookie)
+        hash_ok = bool(_AUTH_HASH)
+        user_ok = (username == _AUTH_USER)
+        pw_ok   = hash_ok and check_password_hash(_AUTH_HASH, password)
+        entry = {
+            'ip': ip, 'ua': ua, 'username': username,
+            'user_ok': user_ok, 'hash_set': hash_ok, 'pw_ok': pw_ok,
+            'cookie': cookie,
+        }
+        if user_ok and pw_ok:
             login_user(_User(username), remember=True)
+            entry['result'] = 'SUCCESS'
+            _login_log.appendleft(entry)
+            _log.info('LOGIN success: user=%r ip=%s ua=%s', username, ip, ua)
             flash('Logged in.', 'success')
             nxt = request.args.get('next', '')
             # Avoid open redirect: only allow relative paths
             if nxt and nxt.startswith('/') and not nxt.startswith('//'):
                 return redirect(nxt)
             return redirect(url_for('index'))
+        entry['result'] = 'FAIL (user_ok=%s hash_set=%s pw_ok=%s)' % (user_ok, hash_ok, pw_ok)
+        _login_log.appendleft(entry)
+        _log.warning('LOGIN failed: user=%r ip=%s ua=%s user_ok=%s pw_ok=%s',
+                     username, ip, ua, user_ok, pw_ok)
         flash('Invalid username or password.', 'danger')
     return render_template('login.html', auth_enabled=bool(_AUTH_HASH))
 
@@ -851,6 +883,14 @@ def iplist():
 
     sorted_rows = sorted(rows, key=ip_sort_key)
     return render_template('iplist.html', rows=sorted_rows)
+
+
+# ── Debug route (login audit log) ────────────────────────────────────────────
+@app.route('/debug/login')
+def debug_login():
+    """Shows last 50 login attempts. Readable by anyone but contains no secrets."""
+    from flask import jsonify
+    return jsonify(list(_login_log))
 
 
 # ── Run ───────────────────────────────────────────────────────────────────────
