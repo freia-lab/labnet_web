@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Cable {{ nr }} – Compare{% endblock %}
+{% block title %}Cable {{ nr }}{% endblock %}
 {% block content %}
-<div class="d-flex align-items-center mb-3 gap-3">
+<div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
+  <a href="/cables" class="text-muted small text-decoration-none">← All cables</a>
+  <span class="text-muted">/</span>
   <h2 class="mb-0">Cable {{ nr }}</h2>
   <a href="https://oldpc-02.freia.internal.uu.se/php/cables/go.php?proj=7&amp;select={{ nr|cable_select }}"
-     class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">
+     class="btn btn-sm btn-outline-secondary ms-2" target="_blank" rel="noopener">
     Open in Cable DB ↗
   </a>
 </div>
@@ -22,30 +24,24 @@
 
 <div class="row g-3">
 
-  {# ── Left column: LabNet data ── #}
+  {# ── Left: LabNet links ── #}
   <div class="col-lg-6">
     <div class="card h-100">
       <div class="card-header fw-semibold">LabNet</div>
       <div class="card-body">
-
         {% if links %}
           {% for lnk in links %}
           <div class="border rounded p-3 mb-3">
             <div class="mb-2">
-              <span class="fw-semibold">
-                <a href="/device/{{ lnk['a_dev_id'] }}">{{ lnk['a_host'] }}</a>
-                &nbsp;{{ lnk['a_port'] }}
-              </span>
+              <a href="/device/{{ lnk['a_dev_id'] }}">{{ lnk['a_host'] }}</a>
+              <span class="text-muted small ms-1">{{ lnk['a_port'] }}</span>
               <span class="text-muted mx-2">↔</span>
-              <span class="fw-semibold">
-                <a href="/device/{{ lnk['b_dev_id'] }}">{{ lnk['b_host'] }}</a>
-                &nbsp;{{ lnk['b_port'] }}
-              </span>
+              <a href="/device/{{ lnk['b_dev_id'] }}">{{ lnk['b_host'] }}</a>
+              <span class="text-muted small ms-1">{{ lnk['b_port'] }}</span>
             </div>
             {% if lnk['trunk_vlans'] %}
               <div class="mb-2 text-muted small">Trunk VLANs: {{ lnk['trunk_vlans'] }}</div>
             {% endif %}
-
             <form method="post" action="/cable/{{ nr }}/update_link" class="mt-2">
               <input type="hidden" name="link_id" value="{{ lnk['id'] }}">
               <div class="row g-2 align-items-end">
@@ -73,22 +69,20 @@
         {% else %}
           <p class="text-muted mb-0">No links in LabNet reference this cable number.</p>
         {% endif %}
-
       </div>
     </div>
   </div>
 
-  {# ── Right column: Cable DB snapshot ── #}
+  {# ── Right: snapshot + compare button ── #}
   <div class="col-lg-6">
     <div class="card h-100">
       <div class="card-header d-flex justify-content-between align-items-center">
-        <span class="fw-semibold">Cable DB snapshot</span>
-        <form method="post" action="/cable/{{ nr }}/refresh" class="m-0">
-          <button type="submit" class="btn btn-sm btn-outline-primary">↻ Refresh</button>
-        </form>
+        <span class="fw-semibold">Stored snapshot</span>
+        <a href="/cable/{{ nr }}/preview" class="btn btn-sm btn-outline-primary">
+          Compare with live →
+        </a>
       </div>
       <div class="card-body">
-
         {% if ref %}
           <table class="table table-sm table-borderless mb-0">
             <tbody>
@@ -137,14 +131,14 @@
               {% endif %}
             </tbody>
           </table>
-          <p class="text-muted small mt-3 mb-0">
-            Snapshot taken: {{ ref['extracted_at'] }}
-          </p>
+          <p class="text-muted small mt-3 mb-0">Snapshot taken: {{ ref['extracted_at'] }}</p>
         {% else %}
           <p class="text-muted">No snapshot stored yet for cable {{ nr }}.</p>
-          <p class="text-muted small">Click <strong>↻ Refresh</strong> to fetch current data from the cable DB.</p>
+          <p class="text-muted small">
+            Click <strong>Compare with live →</strong> to fetch current data from the cable DB
+            and review it before saving.
+          </p>
         {% endif %}
-
       </div>
     </div>
   </div>
