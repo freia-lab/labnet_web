@@ -46,6 +46,14 @@ class _User(UserMixin):
 def _load_user(uid):
     return _User(uid) if uid == _AUTH_USER else None
 
+
+@app.template_filter('cable_select')
+def cable_select_filter(nr):
+    """Strip leading project digit from cable number for cable DB select= param.
+    7907 → 907, so URL becomes ...proj=7&select=907"""
+    s = str(nr)
+    return s[1:] if s.startswith('7') else s
+
 @app.before_request
 def _require_login_for_writes():
     """Block all POST/DELETE writes when auth is configured and user is not logged in."""
@@ -892,6 +900,123 @@ def debug_login():
     from flask import jsonify
     return jsonify(list(_login_log))
 
+
+
+
+# ── Cable compare (Level 2) ───────────────────────────────────────────────────
+
+def _fetch_cable_ref_live(nr):
+    """Fetch cable data from the live cable DB and return a dict of raw fields.
+    Returns None on failure. Uses only stdlib — no requests/bs4 needed."""
+    import urllib.request, ssl, re
+    select_nr = str(nr)[1:] if str(nr).startswith('7') else str(nr)
+    url = f"https://oldpc-02.freia.internal.uu.se/php/cables/go.php?proj=7&select={select_nr}"
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode   = ssl.CERT_NONE
+    try:
+        with urllib.request.urlopen(url, context=ctx, timeout=10) as resp:
+            html = resp.read().decode('utf-8', errors='replace')
+    except Exception as e:
+        return None, str(e)
+    # Parse rows: <tr><td>Label:</td>\n...<input ... value="..." ...>
+    fields = {}
+    for m in re.finditer(
+            r'<td>([^<]+?):</td>\s*<td><input[^>]*value="([^"]*)"',
+            html, re.DOTALL):
+        fields[m.group(1).strip()] = m.group(2).strip()
+    # Last changed line
+    m2 = re.search(r'Last changed by:\s*([^\n<]+)', html)
+    fields['_last_changed'] = m2.group(1).strip() if m2 else ''
+    return fields, None
+
+
+def _parse_length(type_str):
+    """Try to extract a numeric metre value from a type string like 'CAT6 (grey) 35 m'."""
+    import re
+    m = re.search(r'(\d+(?:\.\d+)?)\s*m\b', type_str or '', re.IGNORECASE)
+    return float(m.group(1)) if m else None
+
+
+@app.route('/cable/<int:nr>')
+def cable_compare(nr):
+    links_data = query("""
+        SELECT l.id, l.status, l.notes, l.cable_nr, l.trunk_vlans,
+               ai.name as a_port, ad.hostname as a_host, ad.id as a_dev_id,
+               bi.name as b_port, bd.hostname as b_host, bd.id as b_dev_id
+        FROM link l
+        JOIN iface ai ON ai.id = l.a_iface_id
+        JOIN device ad ON ad.id = ai.device_id
+        JOIN iface bi ON bi.id = l.b_iface_id
+        JOIN device bd ON bd.id = bi.device_id
+        WHERE l.cable_nr = ?
+    """, (nr,))
+    ref = query("SELECT * FROM cable_ref WHERE nr = ?", (nr,), one=True)
+    link_statuses = [r['value'] for r in query(
+        "SELECT value FROM enum_value WHERE category='link_status' ORDER BY value")]
+    return render_template('cable_compare.html',
+                           nr=nr, links=links_data, ref=ref,
+                           link_statuses=link_statuses)
+
+
+@app.route('/cable/<int:nr>/update_link', methods=['POST'])
+def cable_link_update(nr):
+    link_id = request.form.get('link_id', type=int)
+    notes   = request.form.get('notes', '').strip() or None
+    status  = request.form.get('status', '').strip() or None
+    if link_id:
+        execute("UPDATE link SET notes=?, status=? WHERE id=?",
+                (notes, status, link_id))
+        flash('Link updated.', 'success')
+    return redirect(url_for('cable_compare', nr=nr))
+
+
+@app.route('/cable/<int:nr>/refresh', methods=['POST'])
+def cable_refresh(nr):
+    """Re-fetch cable data from the live cable DB and update the cable_ref snapshot."""
+    fields, err = _fetch_cable_ref_live(nr)
+    if err or not fields:
+        flash(f'Could not reach cable DB: {err or "empty response"}', 'danger')
+        return redirect(url_for('cable_compare', nr=nr))
+    type_str  = fields.get('Type', '')
+    length_m  = _parse_length(type_str)
+    from datetime import datetime
+    now = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+    existing = query("SELECT id FROM cable_ref WHERE nr = ?", (nr,), one=True)
+    if existing:
+        execute("""UPDATE cable_ref
+                   SET type=?, length_m=?, loc1=?, equip1=?, con1=?,
+                       loc2=?, equip2=?, con2=?, note=?, extracted_at=?
+                   WHERE nr=?""",
+                (type_str,
+                 length_m,
+                 fields.get('Location-1',''),
+                 fields.get('Equipment-1',''),
+                 fields.get('Connector-1',''),
+                 fields.get('Location-2',''),
+                 fields.get('Equipment-2',''),
+                 fields.get('Connector-2',''),
+                 fields.get('Note',''),
+                 now,
+                 nr))
+    else:
+        execute("""INSERT INTO cable_ref
+                       (nr, type, length_m, loc1, equip1, con1,
+                        loc2, equip2, con2, note, extracted_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                (nr, type_str, length_m,
+                 fields.get('Location-1',''),
+                 fields.get('Equipment-1',''),
+                 fields.get('Connector-1',''),
+                 fields.get('Location-2',''),
+                 fields.get('Equipment-2',''),
+                 fields.get('Connector-2',''),
+                 fields.get('Note',''),
+                 now))
+    last = fields.get('_last_changed', '')
+    flash(f'Snapshot refreshed. Cable DB last changed by: {last}' if last
+          else 'Snapshot refreshed.', 'success')
+    return redirect(url_for('cable_compare', nr=nr))
 
 # ── Run ───────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':

@@ -119,7 +119,7 @@
               <a href="/device/{{ lnk['remote_dev_id'] }}">{{ lnk['remote_host'] }}</a>
               <span class="text-muted">:{{ lnk['remote_port'] }}</span>
               {% if lnk['cable_nr'] %}
-                <span class="badge bg-secondary ms-1" style="font-size:.65rem">{{ lnk['cable_nr'] }}</span>
+                <a href="/cable/{{lnk['cable_nr']}}"><span class="badge bg-secondary ms-1" style="font-size:.65rem">{{ lnk['cable_nr'] }}</span></a>
               {% endif %}
               {% if lnk['link_status'] and lnk['link_status'] != 'active' %}
                 <span class="badge bg-danger ms-1" style="font-size:.65rem">{{ lnk['link_status'] }}</span>
