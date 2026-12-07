@@ -24,46 +24,29 @@
 
 <div class="row g-3">
 
-  {# ── Left: LabNet links ── #}
-  <div class="col-lg-6">
+  <div class="col-lg-5">
     <div class="card h-100">
-      <div class="card-header fw-semibold">LabNet</div>
+      <div class="card-header fw-semibold">LabNet connections</div>
       <div class="card-body">
         {% if links %}
           {% for lnk in links %}
-          <div class="border rounded p-3 mb-3">
-            <div class="mb-2">
-              <a href="/device/{{ lnk['a_dev_id'] }}">{{ lnk['a_host'] }}</a>
-              <span class="text-muted small ms-1">{{ lnk['a_port'] }}</span>
-              <span class="text-muted mx-2">↔</span>
-              <a href="/device/{{ lnk['b_dev_id'] }}">{{ lnk['b_host'] }}</a>
-              <span class="text-muted small ms-1">{{ lnk['b_port'] }}</span>
+          <div class="{% if not loop.last %}border-bottom pb-3 mb-3{% endif %}">
+            <div class="d-flex align-items-baseline gap-1 flex-wrap">
+              <a href="/device/{{ lnk['a_dev_id'] }}" class="fw-semibold">{{ lnk['a_host'] }}</a>
+              <span class="text-muted small">{{ lnk['a_port'] }}</span>
+              <span class="text-muted mx-1">&#8596;</span>
+              <a href="/device/{{ lnk['b_dev_id'] }}" class="fw-semibold">{{ lnk['b_host'] }}</a>
+              <span class="text-muted small">{{ lnk['b_port'] }}</span>
             </div>
-            {% if lnk['trunk_vlans'] %}
-              <div class="mb-2 text-muted small">Trunk VLANs: {{ lnk['trunk_vlans'] }}</div>
+            {% if lnk['status'] %}
+              <div class="mt-1"><span class="badge bg-secondary">{{ lnk['status'] }}</span></div>
             {% endif %}
-            <form method="post" action="/cable/{{ nr }}/update_link" class="mt-2">
-              <input type="hidden" name="link_id" value="{{ lnk['id'] }}">
-              <div class="row g-2 align-items-end">
-                <div class="col-sm-5">
-                  <label class="form-label small mb-1">Status</label>
-                  <select name="status" class="form-select form-select-sm">
-                    <option value="">(none)</option>
-                    {% for s in link_statuses %}
-                      <option value="{{ s }}" {% if lnk['status'] == s %}selected{% endif %}>{{ s }}</option>
-                    {% endfor %}
-                  </select>
-                </div>
-                <div class="col-sm-5">
-                  <label class="form-label small mb-1">Notes</label>
-                  <input type="text" name="notes" class="form-control form-control-sm"
-                         value="{{ lnk['notes'] or '' }}">
-                </div>
-                <div class="col-sm-2">
-                  <button type="submit" class="btn btn-sm btn-primary w-100">Save</button>
-                </div>
-              </div>
-            </form>
+            {% if lnk['notes'] %}
+              <div class="text-muted small mt-1">{{ lnk['notes'] }}</div>
+            {% endif %}
+            {% if lnk['trunk_vlans'] %}
+              <div class="text-muted small">Trunk VLANs: {{ lnk['trunk_vlans'] }}</div>
+            {% endif %}
           </div>
           {% endfor %}
         {% else %}
@@ -73,13 +56,12 @@
     </div>
   </div>
 
-  {# ── Right: snapshot + compare button ── #}
-  <div class="col-lg-6">
+  <div class="col-lg-7">
     <div class="card h-100">
       <div class="card-header d-flex justify-content-between align-items-center">
         <span class="fw-semibold">Stored snapshot</span>
         <a href="/cable/{{ nr }}/preview" class="btn btn-sm btn-outline-primary">
-          Compare with live →
+          Compare with live &#8594;
         </a>
       </div>
       <div class="card-body">
@@ -88,7 +70,7 @@
             <tbody>
               <tr>
                 <th class="text-muted fw-normal" style="width:35%">Type</th>
-                <td><code>{{ ref['type'] or '—' }}</code></td>
+                <td><code>{{ ref['type'] or '&#8212;' }}</code></td>
               </tr>
               {% if ref['length_m'] %}
               <tr>
@@ -99,28 +81,28 @@
               <tr><td colspan="2"><hr class="my-1"></td></tr>
               <tr>
                 <th class="text-muted fw-normal">Location 1</th>
-                <td>{{ ref['loc1'] or '—' }}</td>
+                <td>{{ ref['loc1'] or '&#8212;' }}</td>
               </tr>
               <tr>
                 <th class="text-muted fw-normal">Equipment 1</th>
-                <td>{{ ref['equip1'] or '—' }}</td>
+                <td>{{ ref['equip1'] or '&#8212;' }}</td>
               </tr>
               <tr>
                 <th class="text-muted fw-normal">Connector 1</th>
-                <td>{{ ref['con1'] or '—' }}</td>
+                <td>{{ ref['con1'] or '&#8212;' }}</td>
               </tr>
               <tr><td colspan="2"><hr class="my-1"></td></tr>
               <tr>
                 <th class="text-muted fw-normal">Location 2</th>
-                <td>{{ ref['loc2'] or '—' }}</td>
+                <td>{{ ref['loc2'] or '&#8212;' }}</td>
               </tr>
               <tr>
                 <th class="text-muted fw-normal">Equipment 2</th>
-                <td>{{ ref['equip2'] or '—' }}</td>
+                <td>{{ ref['equip2'] or '&#8212;' }}</td>
               </tr>
               <tr>
                 <th class="text-muted fw-normal">Connector 2</th>
-                <td>{{ ref['con2'] or '—' }}</td>
+                <td>{{ ref['con2'] or '&#8212;' }}</td>
               </tr>
               {% if ref['note'] %}
               <tr><td colspan="2"><hr class="my-1"></td></tr>
@@ -135,7 +117,7 @@
         {% else %}
           <p class="text-muted">No snapshot stored yet for cable {{ nr }}.</p>
           <p class="text-muted small">
-            Click <strong>Compare with live →</strong> to fetch current data from the cable DB
+            Click <strong>Compare with live &#8594;</strong> to fetch current data from the cable DB
             and review it before saving.
           </p>
         {% endif %}

@@ -980,23 +980,9 @@ def cable_compare(nr):
         WHERE l.cable_nr = ?
     """, (nr,))
     ref = query("SELECT * FROM cable_ref WHERE nr = ?", (nr,), one=True)
-    link_statuses = [r['value'] for r in query(
-        "SELECT value FROM enum_value WHERE category='link_status' ORDER BY value")]
     return render_template('cable_compare.html',
-                           nr=nr, links=links_data, ref=ref,
-                           link_statuses=link_statuses)
+                           nr=nr, links=links_data, ref=ref)
 
-
-@app.route('/cable/<int:nr>/update_link', methods=['POST'])
-def cable_link_update(nr):
-    link_id = request.form.get('link_id', type=int)
-    notes   = request.form.get('notes', '').strip() or None
-    status  = request.form.get('status', '').strip() or None
-    if link_id:
-        execute("UPDATE link SET notes=?, status=? WHERE id=?",
-                (notes, status, link_id))
-        flash('Link updated.', 'success')
-    return redirect(url_for('cable_compare', nr=nr))
 
 
 @app.route('/cable/<int:nr>/refresh', methods=['POST'])
