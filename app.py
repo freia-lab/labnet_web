@@ -903,7 +903,35 @@ def debug_login():
 
 
 
+# ── Cable overview ────────────────────────────────────────────────────────────
+
+@app.route('/cables')
+def cables_overview():
+    rows = query("""
+        SELECT cr.*,
+               COUNT(l.id) as link_count
+        FROM cable_ref cr
+        LEFT JOIN link l ON l.cable_nr = cr.nr
+        GROUP BY cr.nr
+        ORDER BY cr.nr
+    """)
+    return render_template('cables.html', rows=rows)
+
+
 # ── Cable compare (Level 2) ───────────────────────────────────────────────────
+
+# Field mapping: (live_key, snap_col, display_label)
+_CABLE_FIELDS = [
+    ('Type',          'type',   'Type / cable spec'),
+    ('Connector-1',   'con1',   'Connector 1'),
+    ('Equipment-1',   'equip1', 'Equipment 1'),
+    ('Location-1',    'loc1',   'Location 1'),
+    ('Connector-2',   'con2',   'Connector 2'),
+    ('Equipment-2',   'equip2', 'Equipment 2'),
+    ('Location-2',    'loc2',   'Location 2'),
+    ('Note',          'note',   'Note'),
+]
+
 
 def _fetch_cable_ref_live(nr):
     """Fetch cable data from the live cable DB and return a dict of raw fields.
@@ -1014,9 +1042,40 @@ def cable_refresh(nr):
                  fields.get('Note',''),
                  now))
     last = fields.get('_last_changed', '')
-    flash(f'Snapshot refreshed. Cable DB last changed by: {last}' if last
-          else 'Snapshot refreshed.', 'success')
+    flash(f'Snapshot updated. Cable DB last changed by: {last}' if last
+          else 'Snapshot updated with new data.', 'success')
     return redirect(url_for('cable_compare', nr=nr))
+
+
+@app.route('/cable/<int:nr>/preview')
+def cable_preview(nr):
+    """Fetch live data from cable DB and show side-by-side comparison with snapshot."""
+    ref = query("SELECT * FROM cable_ref WHERE nr = ?", (nr,), one=True)
+    fields, err = _fetch_cable_ref_live(nr)
+    if err or not fields:
+        flash(f'Could not reach cable DB: {err or "empty response"}', 'danger')
+        return redirect(url_for('cable_compare', nr=nr))
+
+    comparison = []
+    has_diff = False
+    for live_key, snap_col, label in _CABLE_FIELDS:
+        snap_val = ((ref[snap_col] or '').strip() if ref else '')
+        live_val = fields.get(live_key, '').strip()
+        diff = snap_val != live_val
+        if diff:
+            has_diff = True
+        comparison.append({
+            'label':    label,
+            'snapshot': snap_val or '—',
+            'live':     live_val or '—',
+            'diff':     diff,
+        })
+
+    return render_template('cable_preview.html',
+                           nr=nr,
+                           comparison=comparison,
+                           has_diff=has_diff,
+                           last_changed=fields.get('_last_changed', ''))
 
 # ── Run ───────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':

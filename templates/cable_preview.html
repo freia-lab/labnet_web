@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Cable {{ nr }} – Compare with live{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
+  <a href="/cables" class="text-muted small text-decoration-none">← All cables</a>
+  <span class="text-muted">/</span>
+  <a href="/cable/{{ nr }}" class="text-muted small text-decoration-none">Cable {{ nr }}</a>
+  <span class="text-muted">/</span>
+  <span class="small">Compare with live</span>
+</div>
+
+<h2 class="mb-1">Cable {{ nr }} — live comparison</h2>
+{% if last_changed %}
+  <p class="text-muted small mb-3">Cable DB last changed by: {{ last_changed }}</p>
+{% endif %}
+
+{% if not has_diff %}
+  <div class="alert alert-success">
+    <strong>Snapshot is up to date.</strong>
+    Every field matches the live cable DB — no update needed.
+  </div>
+{% else %}
+  <div class="alert alert-warning">
+    <strong>Differences found</strong> (highlighted in yellow).
+    Review the table below, then click <strong>Update with new</strong> to save the live values into your snapshot.
+  </div>
+{% endif %}
+
+<table class="table table-bordered table-sm align-middle mb-4">
+  <thead class="table-light">
+    <tr>
+      <th style="width:22%">Field</th>
+      <th style="width:39%">Stored snapshot</th>
+      <th style="width:39%">Live from cable DB</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in comparison %}
+    <tr {% if row['diff'] %}style="background:#fff3cd"{% endif %}>
+      <th class="fw-normal text-muted">{{ row['label'] }}</th>
+      <td>
+        {% if row['diff'] %}
+          <span class="text-danger">{{ row['snapshot'] }}</span>
+        {% else %}
+          {{ row['snapshot'] }}
+        {% endif %}
+      </td>
+      <td>
+        {% if row['diff'] %}
+          <strong>{{ row['live'] }}</strong>
+        {% else %}
+          {{ row['live'] }}
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="d-flex gap-2">
+  {% if has_diff %}
+    <form method="post" action="/cable/{{ nr }}/refresh">
+      <button type="submit" class="btn btn-warning">
+        Update with new
+      </button>
+    </form>
+  {% endif %}
+  <a href="/cable/{{ nr }}" class="btn btn-outline-secondary">← Back</a>
+  <a href="https://oldpc-02.freia.internal.uu.se/php/cables/go.php?proj=7&amp;select={{ nr|cable_select }}"
+     class="btn btn-outline-secondary ms-auto" target="_blank" rel="noopener">
+    Open in Cable DB ↗
+  </a>
+</div>
+{% endblock %}
