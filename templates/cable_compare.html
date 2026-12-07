@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Cable {{ nr }} – Compare{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-3 gap-3">
+  <h2 class="mb-0">Cable {{ nr }}</h2>
+  <a href="https://oldpc-02.freia.internal.uu.se/php/cables/go.php?proj=7&amp;select={{ nr|cable_select }}"
+     class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">
+    Open in Cable DB ↗
+  </a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+      <div class="alert alert-{{ cat }} alert-dismissible fade show py-2" role="alert">
+        {{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="row g-3">
+
+  {# ── Left column: LabNet data ── #}
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">LabNet</div>
+      <div class="card-body">
+
+        {% if links %}
+          {% for lnk in links %}
+          <div class="border rounded p-3 mb-3">
+            <div class="mb-2">
+              <span class="fw-semibold">
+                <a href="/device/{{ lnk['a_dev_id'] }}">{{ lnk['a_host'] }}</a>
+                &nbsp;{{ lnk['a_port'] }}
+              </span>
+              <span class="text-muted mx-2">↔</span>
+              <span class="fw-semibold">
+                <a href="/device/{{ lnk['b_dev_id'] }}">{{ lnk['b_host'] }}</a>
+                &nbsp;{{ lnk['b_port'] }}
+              </span>
+            </div>
+            {% if lnk['trunk_vlans'] %}
+              <div class="mb-2 text-muted small">Trunk VLANs: {{ lnk['trunk_vlans'] }}</div>
+            {% endif %}
+
+            <form method="post" action="/cable/{{ nr }}/update_link" class="mt-2">
+              <input type="hidden" name="link_id" value="{{ lnk['id'] }}">
+              <div class="row g-2 align-items-end">
+                <div class="col-sm-5">
+                  <label class="form-label small mb-1">Status</label>
+                  <select name="status" class="form-select form-select-sm">
+                    <option value="">(none)</option>
+                    {% for s in link_statuses %}
+                      <option value="{{ s }}" {% if lnk['status'] == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-sm-5">
+                  <label class="form-label small mb-1">Notes</label>
+                  <input type="text" name="notes" class="form-control form-control-sm"
+                         value="{{ lnk['notes'] or '' }}">
+                </div>
+                <div class="col-sm-2">
+                  <button type="submit" class="btn btn-sm btn-primary w-100">Save</button>
+                </div>
+              </div>
+            </form>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">No links in LabNet reference this cable number.</p>
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+
+  {# ── Right column: Cable DB snapshot ── #}
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Cable DB snapshot</span>
+        <form method="post" action="/cable/{{ nr }}/refresh" class="m-0">
+          <button type="submit" class="btn btn-sm btn-outline-primary">↻ Refresh</button>
+        </form>
+      </div>
+      <div class="card-body">
+
+        {% if ref %}
+          <table class="table table-sm table-borderless mb-0">
+            <tbody>
+              <tr>
+                <th class="text-muted fw-normal" style="width:35%">Type</th>
+                <td><code>{{ ref['type'] or '—' }}</code></td>
+              </tr>
+              {% if ref['length_m'] %}
+              <tr>
+                <th class="text-muted fw-normal">Length</th>
+                <td>{{ ref['length_m'] }} m</td>
+              </tr>
+              {% endif %}
+              <tr><td colspan="2"><hr class="my-1"></td></tr>
+              <tr>
+                <th class="text-muted fw-normal">Location 1</th>
+                <td>{{ ref['loc1'] or '—' }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted fw-normal">Equipment 1</th>
+                <td>{{ ref['equip1'] or '—' }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted fw-normal">Connector 1</th>
+                <td>{{ ref['con1'] or '—' }}</td>
+              </tr>
+              <tr><td colspan="2"><hr class="my-1"></td></tr>
+              <tr>
+                <th class="text-muted fw-normal">Location 2</th>
+                <td>{{ ref['loc2'] or '—' }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted fw-normal">Equipment 2</th>
+                <td>{{ ref['equip2'] or '—' }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted fw-normal">Connector 2</th>
+                <td>{{ ref['con2'] or '—' }}</td>
+              </tr>
+              {% if ref['note'] %}
+              <tr><td colspan="2"><hr class="my-1"></td></tr>
+              <tr>
+                <th class="text-muted fw-normal">Note</th>
+                <td>{{ ref['note'] }}</td>
+              </tr>
+              {% endif %}
+            </tbody>
+          </table>
+          <p class="text-muted small mt-3 mb-0">
+            Snapshot taken: {{ ref['extracted_at'] }}
+          </p>
+        {% else %}
+          <p class="text-muted">No snapshot stored yet for cable {{ nr }}.</p>
+          <p class="text-muted small">Click <strong>↻ Refresh</strong> to fetch current data from the cable DB.</p>
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

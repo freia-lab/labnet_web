@@ -261,7 +261,7 @@
                   <a href="/device/{{ item['remote']['dev_id'] }}">{{ item['remote']['hostname'] }}</a>
                   <small class="text-muted">:{{ item['remote']['name'] }}</small>
                   {% if item['link']['cable_nr'] %}
-                    <small class="text-muted">[{{ item['link']['cable_nr'] }}]</small>
+                    <small class="text-muted">[<a href="/cable/{{item['link']['cable_nr']}}">{{ item['link']['cable_nr'] }}</a>]</small>
                   {% endif %}
                   {% if not loop.last %}<br>{% endif %}
                   {% endfor %}
@@ -362,7 +362,7 @@
                         <span class="small">
                           <a href="/device/{{ item['remote']['dev_id'] }}">{{ item['remote']['hostname'] }}</a>
                           : {{ item['remote']['name'] }}
-                          {% if item['link']['cable_nr'] %}· cable {{ item['link']['cable_nr'] }}{% endif %}
+                          {% if item['link']['cable_nr'] %}· cable <a href="/cable/{{item['link']['cable_nr']}}">{{ item['link']['cable_nr'] }}</a>{% endif %}
                         </span>
                         <form method="post" action="/iface/{{ iface['id'] }}/link/delete"
                               class="d-inline"
