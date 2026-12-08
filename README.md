@@ -14,6 +14,7 @@ GitHub: https://github.com/freia-lab/labnet_web
 labnet_web/
 ├── app.py                  # Flask application — all routes and database logic
 ├── labnet.db               # SQLite database (devices, interfaces, links, VLANs, services)
+├── schema.sql              # Database schema reference
 ├── requirements.txt        # Python dependencies (Flask)
 ├── labnet_web.service      # systemd unit file for running as a background service
 ├── import_services.py      # One-shot importer: loads service assignments from CSV
@@ -24,12 +25,18 @@ labnet_web/
     ├── index.html          # Dashboard — device counts by type
     ├── devices.html        # Device list with search and kind/status filters
     ├── device.html         # Single device — interfaces, services, VM info, link creation
-    ├── links.html          # All patch links — inline editing of cable type, status, notes
+    ├── links.html          # All patch links — cable numbers link to cable detail page
+    ├── services.html       # Service list with devices running each service
+    ├── iplist.html         # IP address list across all interfaces
+    ├── cables.html         # Cable overview — all cable_ref snapshots with LabNet link count
+    ├── cable_compare.html  # Cable detail — LabNet connections alongside stored snapshot
+    ├── cable_preview.html  # Side-by-side comparison of snapshot vs live cable DB data
     ├── vlans.html          # VLAN list
     ├── switch.html         # Switch port map view
     ├── trace.html          # Network path trace between two devices
     ├── validate.html       # Data validation checks
-    └── settings.html       # Manage device-kind, device-status, and service catalogue
+    ├── settings.html       # Manage device-kind, device-status, and service catalogue
+    └── login.html          # Login page
 ```
 
 ---
@@ -51,7 +58,14 @@ labnet_web/
 ### Service tracking
 - Per-device EPICS and OS service assignments with an optional role field
 - Service catalogue managed in Settings; usage counts shown per service
-- Bulk-import from `FREIA_network_devicesIP.csv` with `import_services.py`
+- Bulk-import from CSV with `import_services.py`
+
+### Cable tracking
+- Cable numbers (format `7-XXX`) link to a detail page showing which LabNet devices are
+  connected by that cable
+- Local `cable_ref` table stores a snapshot of data from the MySQL cable DB
+- Two-step sync: "Compare with live" fetches the current record from the cable DB and shows
+  differences side-by-side; "Update with new" commits the refresh
 
 ### Search and filter
 - Device list searchable by hostname, MAC address, IP, vendor/model, serial, owner, purpose
@@ -114,10 +128,14 @@ http://192.168.10.72:5000
 Main sections (navigation bar):
 
 - **Devices** — full device list; filter by name, kind, or status; search includes MAC address
-- **Links** — all patch cables; click ✏ to edit cable type, status, notes
+- **Links** — all patch cables; cable numbers link to the cable detail page
+- **Services** — service list with the devices running each service and their roles
+- **IP List** — all IP addresses across all interfaces
+- **Cables** — cable snapshot overview; click a cable number to compare with live cable DB
 - **VLANs** — VLAN list with subnet assignments
 - **Switch** — port map for a named switch
 - **Trace** — network path from a device back to the core switch
+- **Validate** — data consistency checks
 - **Settings** — manage device-kind, device-status values, and the service catalogue
 
 ---
@@ -130,29 +148,9 @@ Navigate to a device page and use the inline forms to add interfaces, set IP add
 assign VLANs, manage services, or create links. Changes are written immediately to
 `labnet.db` on the server.
 
-### Deploy a new database to freia-ub3
-
-After editing `labnet.db` locally, copy it to the server and restart:
-
-```bash
-sudo systemctl stop labnet_web
-scp /path/to/labnet.db marek@192.168.10.72:/home/marek/labnet_web/labnet.db
-ssh marek@192.168.10.72 'sudo systemctl start labnet_web'
-```
-
 ### Update the application code
 
-On freia-ub3:
-
-```bash
-cd ~/labnet_web
-git pull
-sudo systemctl restart labnet_web
-```
-
-### Push a code change from your workstation
-
-Edit the files in your local clone, then:
+Push from your workstation:
 
 ```bash
 git add -A
@@ -160,7 +158,21 @@ git commit -m "Describe what changed"
 git push
 ```
 
-Then on freia-ub3 run `git pull && sudo systemctl restart labnet_web`.
+Then on freia-ub3:
+
+```bash
+cd ~/labnet_web
+git pull
+sudo systemctl restart labnet_web
+```
+
+### Update the database
+
+`labnet.db` is git-tracked. Edit it locally (run import scripts or use the UI on your
+workstation), commit, push, then `git pull` on freia-ub3.
+
+> **Note:** SQLite writes fail on the FUSE-mounted network path used by the Claude session.
+> Run all DB-modifying scripts locally: `python3 script.py labnet.db`
 
 ---
 
@@ -197,17 +209,28 @@ database are reported; pass `--create` to add them as stub devices.
 ## Database schema highlights
 
 ```sql
--- Core tables (unchanged)
 device   (id, hostname, kind, status, vendor_model, os, serial, location_id,
            owner, purpose, notes, vm_host_id)   -- vm_host_id: FK → device.id
+
 iface    (id, device_id, name, kind, mac, ip, prefix, vlan_id, notes,
            mode, ip_mode)                         -- ip_mode: 'static'|'dhcp'
-link     (id, iface_a, iface_b, cable_type, status, notes, trunk_vlans)
+
+link     (id, cable_nr, a_iface_id, b_iface_id, status, notes)
+           -- cable_nr: references nr in the external MySQL cable DB
 
 -- Service tracking
-service        (id, name, category)              -- category: 'epics'|'os'
-device_service (id, device_id, service_id, role, notes)
+service        (id, name)
+device_service (device_id, service_id, role)
+
+-- Cable snapshot (read-only mirror from MySQL cable DB)
+cable_ref (id, nr, type, length_m, loc1, equip1, con1,
+           loc2, equip2, con2, note, extracted_at)
+
+vlan     (id, name, vid, subnet, routing_enabled)
+location (id, name, building, rack, notes)
 ```
+
+Full schema in `schema.sql`.
 
 ---
 
