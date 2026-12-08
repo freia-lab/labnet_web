@@ -30,9 +30,14 @@ if [[ "${answer,,}" == "y" ]]; then
 fi
 
 echo ""
-echo "=== Restarting $SERVICE ==="
-sudo systemctl restart "$SERVICE"
+read -r -p "Restart $SERVICE? [y/N] " answer
+if [[ "${answer,,}" == "y" ]]; then
+    echo "=== Restarting $SERVICE ==="
+    sudo systemctl restart "$SERVICE"
 
-echo ""
-echo "=== Service status ==="
-systemctl status "$SERVICE" --no-pager
+    echo ""
+    echo "=== Service status ==="
+    systemctl status "$SERVICE" --no-pager
+else
+    echo "Skipped restart."
+fi
