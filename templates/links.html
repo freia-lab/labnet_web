@@ -49,7 +49,7 @@
   <tbody>
     {% for lnk in links %}
     <tr>
-      <td>{% if lnk['cable_nr'] %}<a href="/cable/{{lnk['cable_nr']}}"><code>{{ lnk['cable_nr'] }}</code></a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+      <td>{% if lnk['cable_nr'] %}<a href="/cable/{{lnk['cable_nr']}}"><code>{{ lnk['cable_nr']|cable_fmt }}</code></a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
       <td><small class="text-muted">{{ lnk['cable_type'] or '' }}</small></td>
       <td><a href="/device/{{ lnk['a_dev_id'] }}">{{ lnk['a_host'] }}</a></td>
       <td><code>{{ lnk['a_port'] }}</code></td>

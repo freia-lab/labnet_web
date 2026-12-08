@@ -39,7 +39,7 @@
       <td>{{ hop['depth'] }}</td>
       <td><a href="/device/{{ hop['dev_id'] }}">{{ hop['device_name'] }}</a></td>
       <td><code>{{ hop['iface_name'] }}</code></td>
-      <td>{% if hop['cable_nr'] %}<a href="/cable/{{hop['cable_nr']}}">{{ hop['cable_nr'] }}</a>{% endif %}</td>
+      <td>{% if hop['cable_nr'] %}<a href="/cable/{{hop['cable_nr']}}">{{ hop['cable_nr']|cable_fmt }}</a>{% endif %}</td>
       <td><small class="text-muted">{{ hop['cable_type'] or '' }}</small></td>
     </tr>
     {% else %}
