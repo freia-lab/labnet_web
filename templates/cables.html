@@ -25,7 +25,7 @@
   <tbody>
     {% for c in rows %}
     <tr>
-      <td><a href="/cable/{{ c['nr'] }}"><code>{{ c['nr'] }}</code></a></td>
+      <td><a href="/cable/{{ c['nr'] }}"><code>{{ c['nr']|cable_fmt }}</code></a></td>
       <td>{{ c['type'] or '—' }}</td>
       <td>{{ c['equip1'] or '—' }}</td>
       <td>{{ c['equip2'] or '—' }}</td>

@@ -4,12 +4,12 @@
 <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
   <a href="/cables" class="text-muted small text-decoration-none">← All cables</a>
   <span class="text-muted">/</span>
-  <a href="/cable/{{ nr }}" class="text-muted small text-decoration-none">Cable {{ nr }}</a>
+  <a href="/cable/{{ nr }}" class="text-muted small text-decoration-none">Cable {{ nr|cable_fmt }}</a>
   <span class="text-muted">/</span>
   <span class="small">Compare with live</span>
 </div>
 
-<h2 class="mb-1">Cable {{ nr }} — live comparison</h2>
+<h2 class="mb-1">Cable {{ nr|cable_fmt }} — live comparison</h2>
 {% if last_changed %}
   <p class="text-muted small mb-3">Cable DB last changed by: {{ last_changed }}</p>
 {% endif %}

@@ -4,7 +4,7 @@
 <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
   <a href="/cables" class="text-muted small text-decoration-none">← All cables</a>
   <span class="text-muted">/</span>
-  <h2 class="mb-0">Cable {{ nr }}</h2>
+  <h2 class="mb-0">Cable {{ nr|cable_fmt }}</h2>
   <a href="https://oldpc-02.freia.internal.uu.se/php/cables/go.php?proj=7&amp;select={{ nr|cable_select }}"
      class="btn btn-sm btn-outline-secondary ms-2" target="_blank" rel="noopener">
     Open in Cable DB ↗
@@ -115,7 +115,7 @@
           </table>
           <p class="text-muted small mt-3 mb-0">Snapshot taken: {{ ref['extracted_at'] }}</p>
         {% else %}
-          <p class="text-muted">No snapshot stored yet for cable {{ nr }}.</p>
+          <p class="text-muted">No snapshot stored yet for cable {{ nr|cable_fmt }}.</p>
           <p class="text-muted small">
             Click <strong>Compare with live &#8594;</strong> to fetch current data from the cable DB
             and review it before saving.

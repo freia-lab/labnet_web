@@ -54,6 +54,12 @@ def cable_select_filter(nr):
     s = str(nr)
     return s[1:] if s.startswith('7') else s
 
+@app.template_filter('cable_fmt')
+def cable_fmt_filter(nr):
+    """Display cable number with hyphen label: 7905 -> 7-905"""
+    s = str(nr)
+    return s[0] + '-' + s[1:] if len(s) > 1 and s.startswith('7') else s
+
 @app.before_request
 def _require_login_for_writes():
     """Block all POST/DELETE writes when auth is configured and user is not logged in."""
