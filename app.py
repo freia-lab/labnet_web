@@ -909,6 +909,32 @@ def debug_login():
 
 
 
+
+# ── Services ──────────────────────────────────────────────────────────────────
+
+@app.route('/services')
+def services():
+    # All services with their devices, grouped
+    rows = query("""
+        SELECT s.id as svc_id, s.name as svc_name,
+               d.id as dev_id, d.hostname, d.kind, d.status,
+               ds.role
+        FROM service s
+        LEFT JOIN device_service ds ON ds.service_id = s.id
+        LEFT JOIN device d ON d.id = ds.device_id
+        ORDER BY s.name, d.hostname
+    """)
+    # Group by service
+    from collections import OrderedDict
+    services_map = OrderedDict()
+    for r in rows:
+        svc = r['svc_name']
+        if svc not in services_map:
+            services_map[svc] = {'id': r['svc_id'], 'devices': []}
+        if r['dev_id'] is not None:
+            services_map[svc]['devices'].append(r)
+    return render_template('services.html', services=services_map)
+
 # ── Cable overview ────────────────────────────────────────────────────────────
 
 @app.route('/cables')

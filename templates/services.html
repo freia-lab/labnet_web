@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Services{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-3 gap-3">
+  <h2 class="mb-0">Services</h2>
+  <span class="text-muted small">{{ services|length }} services</span>
+</div>
+
+{% if services %}
+<table class="table table-sm table-hover align-middle">
+  <thead class="table-light">
+    <tr>
+      <th style="width:22%">Service</th>
+      <th>Running on</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for svc_name, svc in services.items() %}
+    <tr>
+      <td class="fw-semibold">{{ svc_name }}</td>
+      <td>
+        {% if svc['devices'] %}
+          {% for d in svc['devices'] %}
+            <a href="/device/{{ d['dev_id'] }}">{{ d['hostname'] }}</a>{% if d['role'] %}<span class="text-muted small ms-1">({{ d['role'] }})</span>{% endif %}{% if not loop.last %}<span class="text-muted mx-2">·</span>{% endif %}
+          {% endfor %}
+        {% else %}
+          <span class="text-muted">—</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted">No services defined yet. Add services in the Settings tab.</p>
+{% endif %}
+{% endblock %}
