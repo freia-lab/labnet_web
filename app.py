@@ -196,7 +196,7 @@ def devices():
                        OR EXISTS (SELECT 1 FROM iface WHERE device_id=d.id AND ip LIKE ?)
                        OR EXISTS (SELECT 1 FROM iface WHERE device_id=d.id AND mac LIKE ?))"""
         args += [f'%{q}%', f'%{q}%', f'%{q}%', f'%{q}%', f'%{q}%']
-    sql += " ORDER BY d.hostname"
+    sql += " ORDER BY LOWER(d.hostname)"
 
     devs = query(sql, args)
     return render_template('devices.html', devices=devs,
